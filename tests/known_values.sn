@@ -1,0 +1,143 @@
+// CRC-32 (IEEE 802.3), Adler-32 (RFC 1950) and CRC-64/XZ of known texts.
+// The values are the golden tables of the Go standard library at go1.23.4:
+// src/hash/crc32/crc32_test.go, src/hash/adler32/adler32_test.go and the ECMA
+// column of src/hash/crc64/crc64_test.go.
+import std.debug.assert;
+import std.debug.location;
+import std.text.from_bytes;
+import checksum;
+
+@@track_caller
+def check(text: string, expected_crc32: u32, expected_adler: u32, expected_crc64: uint, _place: source_location): unit {
+    let bytes: vector u8 = bytes_from_text(text);
+    assert(crc32(&bytes) == expected_crc32);
+    assert(adler32(&bytes) == expected_adler);
+    assert(crc64(&bytes) == expected_crc64);
+    // The table form gives the value of the direct form.
+    let table: vector u32 = crc32_table_new();
+    assert(length(table) == 256);
+    assert(crc32_update_with_table(&table, 0, &bytes, 0, length(bytes) as uint) == expected_crc32);
+}
+
+@@test
+def texts_have_their_known_checksums(): unit {
+    check("", 0x00000000, 0x00000001, 0x0000000000000000);
+    check("a", 0xe8b7be43, 0x00620062, 0x330284772e652b05);
+    check("ab", 0x9e83486d, 0x012600c4, 0xbc6573200e84b046);
+    check("abc", 0x352441c2, 0x024d0127, 0x2cd8094a1a277627);
+    check("abcd", 0xed82cd11, 0x03d8018b, 0x3c9d28596e5960ba);
+    check("abcde", 0x8587d865, 0x05c801f0, 0x040bdf58fb0895f2);
+    check("abcdef", 0x4b8e39ef, 0x081e0256, 0xd08e9f8545a700f4);
+    check("abcdefg", 0x312a6aa6, 0x0adb02bd, 0xec20a3a8cc710e66);
+    check("abcdefgh", 0xaeef2a50, 0x0e000325, 0x67b4f30a647a0c59);
+    check("abcdefghi", 0x8da988af, 0x118e038e, 0x9966f6c89d56ef8e);
+    check("abcdefghij", 0x3981703a, 0x158603f8, 0x32093a2ecd5773f4);
+    check("Discard medicine more than two years old.", 0x6b9cdfe7, 0x3f090f02, 0x8a0825223ea6d221);
+    check("He who has a shady past knows that nice guys finish last.", 0xc90ef73f, 0x46d81477, 0x8562c0ac2ab9a00d);
+    check("I wouldn't marry him with a ten foot pole.", 0xb902341f, 0x40ee0ee1, 0x3ee2a39c083f38b4);
+    check("Free! Free!/A trip/to Mars/for 900/empty jars/Burma Shave", 0x042080e8, 0x16661315, 0x1f603830353e518a);
+    check("The days of the digital watch are numbered.  -Tom Stoppard", 0x154c6d11, 0x5b2e1480, 0x02fd681d7b2421fd);
+    check("Nepal premier won't resign.", 0x4c418325, 0x8c3c09ea, 0x790ef2b16a745a41);
+    check("For every action there is an equal and opposite government program.", 0x33955150, 0x45ac18fd, 0x3ef8f06daccdcddf);
+    check("His money is twice tainted: 'taint yours and 'taint mine.", 0x26216a4b, 0x53c61462, 0x049e41b2660b106d);
+    check("There is no reason for any individual to have a computer in their home. -Ken Olsen, 1977", 0x1abbe45e, 0x7e511e63, 0x561cc0cfa235ac68);
+    check("It's a tiny change to the code and not completely disgusting. - Bob Manchek", 0xc89a94f7, 0xe4801a6a, 0xd4fe9ef082e69f59);
+    check("size:  a.out:  bad magic", 0xab3abe14, 0x61b507df, 0xe3b5e46cd8d63a4d);
+    check("The major problem is with sendmail.  -Mark Horton", 0xbab102b6, 0xb8631171, 0x865aaf6b94f2a051);
+    check("Give me a rock, paper and scissors and I will move the world.  CCFestoon", 0x999149d7, 0x8b5e1904, 0x7eca10d2f8136eb4);
+    check("If the enemy is within range, then so are you.", 0x6d52a33c, 0x7cc6102b, 0xd7dd118c98e98727);
+    check("It's well we cannot hear the screams/That we create in others' dreams.", 0x90631e8d, 0x700318e7, 0x70fb33c119c29318);
+    check("You remind me of a TV show, but that's all right: I watch it anyway.", 0x78309130, 0x1e601747, 0x57c891e39a97d9b7);
+    check("C is as portable as Stonehedge!!", 0x7d0a377f, 0xb55b0b09, 0xa1f46ba20ad06eb7);
+    check("Even if I could be Shakespeare, I think I should still choose to be Faraday. - A. Huxley", 0x8c79fd79, 0x39111dd0, 0x7ad25fafa1710407);
+    check("The fugacity of a constituent in a mixture of gases at a given temperature is proportional to its mole fraction.  Lewis-Randall Rule", 0xa20b7167, 0x91dd304f, 0x73cef1666185c13f);
+    check("How can you write a big system without C++?  -Paul Glick", 0x8e0bb443, 0x2e5d1316, 0xb41858f73c389602);
+}
+
+@@test
+def the_check_value_of_the_catalogues(): unit {
+    // The "check" value every CRC catalogue gives for the digits 1 to 9; that of
+    // CRC-64/XZ is in tests/test_check.c of XZ Utils 5.6.3.
+    let digits: vector u8 = bytes_from_text("123456789");
+    assert(crc32(&digits) == 0xCBF43926);
+    assert(crc64(&digits) == 0x995DC9BBDF1939FA);
+}
+
+@@test
+def long_inputs_do_not_overflow_the_sums(): unit {
+    // The long rows of adler32_test.go: the sums pass 65521 many times.
+    assert(adler32(&repeated(0xff, 5548, "8")) == 0x211297c8);
+    assert(adler32(&repeated(0xff, 5549, "9")) == 0xbaa198c8);
+    assert(adler32(&repeated(0xff, 5550, "0")) == 0x553499be);
+    assert(adler32(&repeated(0xff, 5551, "1")) == 0xf0c19abe);
+    assert(adler32(&repeated(0xff, 5552, "2")) == 0x8d5c9bbe);
+    assert(adler32(&repeated(0xff, 5553, "3")) == 0x2af69cbe);
+    assert(adler32(&repeated(0xff, 5554, "4")) == 0xc9809dbe);
+    assert(adler32(&repeated(0xff, 5555, "5")) == 0x69189ebe);
+    assert(adler32(&repeated(0x00, 100000, "")) == 0x86af0001);
+    assert(adler32(&repeated(0x61, 100000, "")) == 0x79660b4d);
+    assert(adler32(&alphabets(10000)) == 0x110588ee);
+}
+
+def repeated(value: u8, count: int, tail: string): vector u8 {
+    let out: mutable vector u8 = [];
+    for _ in 0..count { append(out, value); };
+    for i in 0..length(tail) { append(out, tail[i as uint]); };
+    return out;
+}
+
+def alphabets(count: int): vector u8 {
+    let out: mutable vector u8 = [];
+    for _ in 0..count { for letter in 0x41..0x5B { append(out, letter as u8); }; };
+    return out;
+}
+
+@@test
+def a_split_input_gives_the_same_crc(): unit {
+    // 700 bytes: the pieces fall on both sides of the 256-byte limit at which
+    // the code moves from bits to a table.
+    let input: mutable vector u8 = [];
+    for i in 0..700 { append(input, ((i * 31 + 7) % 256) as u8); };
+    let whole32: u32 = crc32(&input);
+    let whole64: uint = crc64(&input);
+    let table: vector u32 = crc32_table_new();
+    let cuts: vector uint = [0, 1, 255, 256, 257, 444, 699, 700];
+    for cut in &cuts {
+        let first: u32 = crc32_update(0, &input, 0, *cut);
+        assert(crc32_update(first, &input, *cut, 700) == whole32);
+        let tabled: u32 = crc32_update_with_table(&table, 0, &input, 0, *cut);
+        assert(tabled == first);
+        assert(crc32_update_with_table(&table, tabled, &input, *cut, 700) == whole32);
+        let first64: uint = crc64_update(0, &input, 0, *cut);
+        assert(crc64_update(first64, &input, *cut, 700) == whole64);
+    };
+}
+
+@@test
+def an_empty_range_changes_nothing(): unit {
+    let input: vector u8 = [1, 2, 3];
+    let empty: vector u8 = [];
+    assert(crc32(&empty) == 0);
+    assert(crc64(&empty) == 0);
+    assert(adler32(&empty) == 1);
+    let value: u32 = crc32(&input);
+    assert(crc32_update(value, &input, 1, 1) == value);
+    let value64: uint = crc64(&input);
+    assert(crc64_update(value64, &input, 3, 3) == value64);
+}
+
+@@test
+def one_changed_bit_changes_every_checksum(): unit {
+    let input: mutable vector u8 = bytes_from_text("The quick brown fox jumps over the lazy dog");
+    let before32: u32 = crc32(&input);
+    let before64: uint = crc64(&input);
+    let before_adler: u32 = adler32(&input);
+    for k in 0..length(input) {
+        let i: uint = k as uint;
+        input[i] := input[i] ^ 1;
+        assert(crc32(&input) != before32);
+        assert(crc64(&input) != before64);
+        assert(adler32(&input) != before_adler);
+        input[i] := input[i] ^ 1;
+    };
+}

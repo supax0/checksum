@@ -4,7 +4,6 @@ import std.text.number;
 import std.text.from_bytes;
 import checksum;
 
-
 def main(): int {
     let data: vector u8 = bytes_from_text("checksum chunked_checksum 9");
     println(uint_to_text(crc32(&data) as uint));
